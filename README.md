@@ -225,8 +225,6 @@ The FastAPI backend exposes a REST API. Once the server is running, the full int
 | 📖 Interactive Swagger docs | `http://localhost:8000/docs` |
 | ❤️ Health check | `http://localhost:8000/health` |
 
-> **Honest note:** exact route names for login, document upload, and query endpoints live inside `app/api/` and weren't fully readable from this pass — rather than guess and give you wrong paths, open `/docs` after starting the server for the authoritative, always-current list of endpoints, request bodies, and response schemas. If you'd like, paste the contents of `app/api/main.py` (and the files under `app/api/`) and I'll write out the exact endpoint table accurately.
-
 ---
 
 ## 🔒 Security & Access Control
