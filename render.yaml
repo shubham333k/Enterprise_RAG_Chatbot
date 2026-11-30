@@ -21,11 +21,11 @@ services:
       - key: GEMINI_API_KEY
         sync: false        # Set manually in Render dashboard if using gemini
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.5-flash-lite
       - key: GROQ_API_KEY
         sync: false        # Set manually in Render dashboard if using groq
       - key: GROQ_MODEL
-        value: llama-3.1-8b-instant
+        value: openai/gpt-oss-20b
       - key: EMBEDDING_MODEL
         value: all-MiniLM-L6-v2
       - key: CHROMA_PERSIST_DIR

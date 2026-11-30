@@ -1,62 +1,64 @@
-# 🏢 Enterprise RAG Chatbot
+# Enterprise RAG Chatbot
 
-> **A production-ready Multi-Document RAG (Retrieval-Augmented Generation) Platform** featuring granular Role-Based Access Control (RBAC), multi-provider LLM integration (OpenAI, Google Gemini, Groq), hybrid vector search, PII masking, and source-attributed answers.
+A self-hostable, multi-document Retrieval-Augmented Generation (RAG) platform with role-based access control (RBAC), multi-provider LLM support (OpenAI, Google Gemini, Groq), PII masking and source-attributed answers.
 
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.36-FF4B4B.svg?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector_Store-orange.svg?style=for-the-badge&logo=databricks&logoColor=white)](https://www.trychroma.com/)
+[![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector_Store-orange.svg?style=for-the-badge)](https://www.trychroma.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/shubham333k/Enterprise_RAG_Chatbot/blob/main/LICENSE)
 
----
+## Table of Contents
 
-## 📋 Table of Contents
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Benchmarks](#benchmarks)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Quick Start](#quick-start)
+- [Project Structure](#project-structure)
+- [API Reference](#api-reference)
+- [Security and Access Control](#security-and-access-control)
+- [Deployment (Render)](#deployment-render)
+- [Testing and Evaluation](#testing-and-evaluation)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [License](#license)
 
-- [Overview](#-overview)
-- [Key Features](#-key-features)
-- [Architecture Overview](#️-architecture-overview)
-- [Tech Stack](#️-tech-stack)
-- [Quick Start Guide](#-quick-start-guide)
-- [Project Structure](#-project-structure)
-- [API Reference](#-api-reference)
-- [Security & Access Control](#-security--access-control)
-- [Deployment (Render.com)](#-deployment-rendercom)
-- [Testing & Evaluation](#-testing--evaluation)
-- [Contributing](#-contributing)
-- [License](#-license)
+## Overview
 
----
+Enterprise RAG Chatbot lets employees query internal documents (policies, engineering docs, HR handbooks, sales material) while keeping each department's data isolated. It addresses three common gaps in "chat with your PDF" demos:
 
-## 🌟 Overview
+- **Department-level data isolation:** access filters are applied at the vector database query stage, before any retrieved chunk reaches the LLM.
+- **No LLM vendor lock-in:** the generation layer is provider-agnostic (OpenAI, Gemini, Groq). The retrieval pipeline does not change when you switch providers.
+- **CPU-only retrieval:** embeddings are generated locally with a small sentence-transformer model, so the only external network calls are to the LLM API.
 
-**Enterprise RAG Chatbot** (internally configured as the *Enterprise Knowledge Assistant*) is a self-hostable Retrieval-Augmented Generation platform built for organizations that need employees to query internal documents — policies, engineering docs, HR handbooks, sales collateral — without leaking data across departments or paying for a dedicated on-prem GPU.
+## Key Features
 
-It solves three problems that generic "chat with your PDF" demos usually ignore:
+- **Role-based access control and PII masking:** documents are partitioned by department (HR, Engineering, Sales, Public) and filtered by the user's role at query time. PII (such as emails and phone numbers) is masked by the guardrails pipeline.
+- **Multi-provider LLM engine:** switch between OpenAI, Google Gemini and Groq with one environment variable (`LLM_PROVIDER`). Model names are configurable (`OPENAI_MODEL`, `GEMINI_MODEL`, `GROQ_MODEL`).
+- **Source attribution:** every answer lists its source documents with filename, page, section and an excerpt.
+- **Semantic retrieval:** local `all-MiniLM-L6-v2` embeddings stored in ChromaDB, with metadata filters for access control.
+- **Guardrails:** access filtering, PII masking and heuristic hallucination checks live in `app/rag/guardrails/`.
+- **Auth and API:** JWT authentication, bcrypt password hashing, per-minute rate limiting and interactive Swagger docs.
 
-- ✅ **Department-level data isolation** — an HR employee's query never surfaces Engineering-only documents, because access filters are applied at the vector database query stage, before the LLM ever sees the retrieved chunks.
-- ✅ **No vendor lock-in on the LLM** — the generation layer is provider-agnostic (OpenAI / Gemini / Groq), so you can run entirely on free-tier APIs (Gemini, Groq) or swap to OpenAI for production quality without touching the retrieval pipeline.
-- ✅ **Runs on modest hardware** — embeddings are generated locally with a lightweight sentence-transformer model, so the only network calls are to the LLM API; no GPU, no 16GB+ RAM requirement.
+## Benchmarks
 
----
+Measured on a local machine (CPU only) with the 4 sample documents in `data/sample_docs/` ingested under their respective access levels, using `scripts/enterprise_rag_eval.py`.
 
-## 🌟 Key Features
+| Test | Result |
+| --- | --- |
+| Cross-role access test (10 queries where a role asks about another department's documents) | **0 restricted chunks retrieved** with the access filter enabled |
+| Same 10 queries with the access filter disabled (control) | Restricted chunks would have been retrieved in **10 / 10** queries |
+| Process memory (embedding model + retrieval) | ~0.60 GB RSS |
 
-- **⚡ Ultra-Low Latency:** Answers complex questions in **1.5 - 3 seconds** using local semantic indexing coupled with cloud-based LLM generation.
-- **🛡️ Security First (RBAC & PII Masking):** Integrated Role-Based Access Control allows documents to be partitioned by department (e.g., HR, Engineering, Sales). Access filters are applied at the database querying stage before the LLM, ensuring strict data boundaries. PII masking prevents sensitive information from leaking.
-- **🤖 Multi-Provider LLM Engine:** Seamlessly toggle between:
-  - **OpenAI** (gpt-4.1-mini)
-  - **Google Gemini** (gemini-1.5-flash / gemini-2.0-flash via new google-genai SDK) - **[FREE Tier]**
-  - **Groq** (llama-3.1-8b-instant) - **[FREE Tier / Ultra-Fast]**
-- **🔍 Clean Source Attribution:** Every response includes direct document citations showing the filename, page number, section, and text excerpt.
-- **💻 Dev-Friendly Footprint:** Optimized to run perfectly on 8GB RAM machines without a GPU (under 4.5GB peak local RAM utilization).
+Notes: the access test runs at the vector-search level (it checks the same filter the API uses, not the HTTP route or LLM output). It is a small test on sample data and is not a security audit. Memory covers the retrieval process only, not the LLM API call or the Streamlit/FastAPI servers. End-to-end answer latency depends on the chosen LLM provider and network and is not benchmarked here.
 
----
-
-## 🛠️ Architecture Overview
+## Architecture
 
 ```
              ┌────────────────────────┐
-             │  Streamlit Frontend   │ (Port 8501)
+             │   Streamlit Frontend   │ (Port 8501)
              └───────────┬────────────┘
                          │ REST API
                          ▼
@@ -66,42 +68,37 @@ It solves three problems that generic "chat with your PDF" demos usually ignore:
                          │
         ┌────────────────┼────────────────┐
         ▼                ▼                ▼
-┌──────────────┐ ┌──────────────┐ ┌───────────────┐
-│   SQLite     │ │   ChromaDB   │ │  Cloud LLM    │
-│  DB Store    │ │ Vector Store │ │   API Layer   │
-│ (Auth & RBAC)│ │(all-MiniLM-L6)│ (OpenAI/Gemini/ │
-└──────────────┘ └──────────────┘ │     Groq)     │
-                                  └───────────────┘
+┌──────────────┐ ┌────────────────┐ ┌────────────────┐
+│    SQLite    │ │    ChromaDB    │ │   Cloud LLM    │
+│  (Auth/RBAC) │ │ (MiniLM-L6-v2) │ │ OpenAI/Gemini/ │
+│              │ │                │ │      Groq      │
+└──────────────┘ └────────────────┘ └────────────────┘
 ```
 
----
-
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| **Frontend** | Streamlit 1.36 | Chat UI, login screen |
-| **Backend** | FastAPI 0.111, Python 3.11 | REST API server, JWT-secured routes |
-| **Orchestration** | LangChain 0.2.x | Document loaders, text splitting, prompt building |
-| **Embeddings** | `sentence-transformers` (all-MiniLM-L6-v2) | Local, free, no API key required |
-| **Vector Database** | ChromaDB | Storing & retrieving document embeddings, with metadata-based RBAC filters |
-| **LLM Providers** | OpenAI (`gpt-4.1-mini`), Google Gemini (`gemini-2.0-flash` via `google-genai`), Groq (`llama-3.1-8b-instant`) | Swappable answer-generation backend |
-| **Relational DB** | SQLite (dev) / PostgreSQL-ready (`DATABASE_URL`) | User accounts, roles |
-| **Authentication** | `python-jose` (JWT) + `bcrypt` | Login sessions, password hashing |
-| **Document Parsing** | PyMuPDF, `python-docx`, `pandas`, `openpyxl` | PDF, DOCX, CSV/XLSX ingestion |
-| **Testing** | Pytest, `pytest-asyncio` | 30+ automated integration tests |
-| **Deployment** | Render.com Blueprint (`render.yaml`), Windows batch scripts (`setup.bat`, `start.bat`) | One-click cloud deploy + local Windows setup |
-| **CI** | GitHub Actions (`.github/workflows`) | Automated checks on push/PR |
+| Frontend | Streamlit 1.36 | Chat UI and login screen |
+| Backend | FastAPI 0.111, Python 3.11+ | REST API, JWT-secured routes |
+| Orchestration | LangChain 0.2.x | Document loaders, text splitting, prompt building |
+| Embeddings | `sentence-transformers` (all-MiniLM-L6-v2) | Local embeddings, no API key |
+| Vector database | ChromaDB | Embedding storage and retrieval with metadata-based access filters |
+| LLM providers | OpenAI, Google Gemini (`google-genai`), Groq | Swappable answer generation |
+| Relational DB | SQLite (dev) / PostgreSQL-ready (`DATABASE_URL`) | Users and roles |
+| Authentication | `python-jose` (JWT), `bcrypt` | Sessions, password hashing |
+| Document parsing | PyMuPDF, `python-docx`, `pandas`, `openpyxl` | PDF, DOCX, CSV/XLSX ingestion |
+| Testing | Pytest, `pytest-asyncio` | Unit and integration tests |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) | Automated checks on push/PR |
+| Deployment | Render Blueprint (`render.yaml`), Docker/Compose, Windows scripts | Cloud and local setup |
 
-> Full, pinned versions are listed in [`requirements.txt`](https://github.com/shubham333k/Enterprise_RAG_Chatbot/blob/main/requirements.txt).
+Full dependency list: [`requirements.txt`](https://github.com/shubham333k/Enterprise_RAG_Chatbot/blob/main/requirements.txt).
 
----
+## Quick Start
 
-## 🚀 Quick Start Guide
+### 1. Clone and install
 
-### 1. Clone & Initialize Environment
-
-```
+```bash
 git clone https://github.com/shubham333k/Enterprise_RAG_Chatbot.git
 cd Enterprise_RAG_Chatbot
 python -m venv venv
@@ -114,203 +111,163 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configure Environment Variables
+### 2. Configure environment variables
 
-Copy `.env.example` to `.env` and configure your API keys:
-
-```
+```bash
 cp .env.example .env
 ```
 
-Open `.env` and set your preferred provider. For **free usage**, we recommend using **Groq** or **Gemini**:
+Set your provider and API key in `.env`. Groq and Gemini offer free tiers:
 
 ```
 LLM_PROVIDER=groq
 
-# ── OpenAI ──
 OPENAI_API_KEY=your-openai-key-here
-
-# ── Google Gemini ──
 GEMINI_API_KEY=your-gemini-key-here
-
-# ── Groq ──
 GROQ_API_KEY=your-groq-key-here
 ```
 
-Other useful variables you can tune in `.env` (see `.env.example` for the full list):
+> LLM providers retire models over time (for example, Groq's `llama-3.1-8b-instant` and Gemini 1.5 Flash are no longer served). If a request fails with a "model not found" error, set `GROQ_MODEL`, `GEMINI_MODEL` or `OPENAI_MODEL` in `.env` to a model that is currently available.
+
+Other settings (see `.env.example` for the full list):
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Local embedding model, no API key needed |
-| `CHROMA_PERSIST_DIR` | `./data/chroma_db` | Where the vector store is persisted on disk |
-| `DATABASE_URL` | `sqlite:///./data/enterprise_rag.db` | Swap for a `postgresql://...` URL in production |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `700` / `125` | Document chunking strategy for retrieval |
-| `TOP_K_DEFAULT` | `5` | Number of chunks retrieved per query |
+| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Local embedding model |
+| `CHROMA_PERSIST_DIR` | `./data/chroma_db` | Vector store location |
+| `DATABASE_URL` | `sqlite:///./data/enterprise_rag.db` | Use a `postgresql://...` URL in production |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `700` / `125` | Chunking strategy |
+| `TOP_K_DEFAULT` | `5` | Chunks retrieved per query |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | JWT session length |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Basic API rate limiting |
-| `MAX_UPLOAD_SIZE_MB` | `50` | Max file size accepted for ingestion |
+| `MAX_UPLOAD_SIZE_MB` | `50` | Maximum upload size |
 
-### 3. Initialize & Seed Users
+### 3. Seed demo users
 
-Run the seeding script to create default user accounts with pre-defined security roles:
-
-```
+```bash
 python scripts/seed_users.py
 ```
 
-The script initializes the following credentials:
+| Username | Password | Role | Access scope |
+| --- | --- | --- | --- |
+| `admin` | `admin123` | `admin` | All documents |
+| `hr_user` | `hr123` | `hr` | HR + Public |
+| `eng_user` | `eng123` | `engineering` | Engineering + Public |
+| `sales_user` | `sales123` | `sales` | Sales + Public |
+| `employee` | `emp123` | `employee` | Public only |
 
-| Username     | Password   | Role          | Access Scope                   |
-| ------------ | ---------- | ------------- | ------------------------------- |
-| `admin`      | `admin123` | `admin`       | All Documents                   |
-| `hr_user`    | `hr123`    | `hr`          | HR + Public Documents           |
-| `eng_user`   | `eng123`   | `engineering` | Engineering + Public Documents  |
-| `sales_user` | `sales123` | `sales`       | Sales + Public Documents        |
-| `employee`   | `emp123`   | `employee`    | Public Documents Only           |
+> These are demo credentials for local evaluation only. Change every password and the `SECRET_KEY` before exposing the app on a network.
 
-> ⚠️ These are demo credentials meant for local evaluation only. Rotate every password (and `SECRET_KEY`) before exposing this app on a public network.
+### 4. Ingest the sample documents
 
-### 4. Run the Application
+`batch_ingest.py` applies one access level to every file in a folder, so ingest each document from its own folder:
 
-Start the **FastAPI Backend**:
-
+```bash
+python scripts/batch_ingest.py --dir data/raw/hr --department hr --access_level hr
+python scripts/batch_ingest.py --dir data/raw/engineering --department engineering --access_level engineering
+python scripts/batch_ingest.py --dir data/raw/sales --department sales --access_level sales
+python scripts/batch_ingest.py --dir data/raw/public --department public --access_level public
 ```
-# Windows / Bash
+
+Copy each file from `data/sample_docs/` into the matching `data/raw/<department>/` folder first. You can also upload documents from the Streamlit UI.
+
+### 5. Run the application
+
+```bash
+# Backend
 uvicorn app.api.main:app --port 8000
-```
 
-Start the **Streamlit Frontend** (in a separate terminal):
-
-```
+# Frontend (separate terminal)
 streamlit run app/ui/streamlit_app.py --server.port 8501
 ```
 
-Open **`http://localhost:8501`** in your browser to log in and chat!
+Open `http://localhost:8501` and log in. On Windows, `setup.bat` (once) and `start.bat` (every run) do the same.
 
-> Windows users can skip steps 1–4 individually and just run `setup.bat` once, then `start.bat` on every subsequent run.
-
----
-
-## 📂 Project Structure
+## Project Structure
 
 ```
 Enterprise_RAG_Chatbot/
 ├── app/
-│   ├── api/          # FastAPI server routes, JWT security, database sessions
-│   ├── db/           # SQL database schema and models (SQLite/PostgreSQL)
-│   ├── rag/          # Text loaders, document chunker, local embedder, prompt builder
-│   │   ├── embeddings/     # Local all-MiniLM-L6-v2 vector generation
-│   │   ├── generation/     # Multi-provider chat client (OpenAI, Gemini, Groq)
-│   │   ├── guardrails/     # Access filters, hallucination checks, PII masks
-│   │   └── vectorstores/   # ChromaDB database setup
-│   ├── ui/           # Streamlit Web Interface
-│   └── tests/        # PyTest integration suite (30+ automated tests)
+│   ├── api/            # FastAPI routes, JWT security, DB sessions, config
+│   ├── db/             # SQL models (SQLite/PostgreSQL)
+│   ├── rag/
+│   │   ├── embeddings/     # Local all-MiniLM-L6-v2 embedder
+│   │   ├── generation/     # Multi-provider LLM client and answer generation
+│   │   ├── guardrails/     # Access control, PII masking, hallucination checks
+│   │   └── vectorstores/   # ChromaDB store
+│   ├── ui/             # Streamlit interface
+│   └── tests/          # Pytest suite (auth, chunker, loaders, retrieval)
 ├── data/
-│   ├── raw/          # Ingested documents (PDFs, docx, txt, xlsx)
-│   └── sample_docs/  # Default test documents
-├── scripts/          # Database seeding, RAG CLI evaluation, batch ingestion
-├── deployment/       # Production Dockerfiles, docker-compose & Nginx configs
-└── render.yaml       # Blueprint file for Render.com automated deployment
+│   ├── raw/            # Ingested documents
+│   └── sample_docs/    # Sample documents
+├── scripts/            # seed_users, batch_ingest, eval_rag, enterprise_rag_eval
+├── deployment/         # Dockerfiles, docker-compose, Nginx config
+├── .github/workflows/  # CI (ci.yml)
+└── render.yaml         # Render Blueprint
 ```
 
----
-
-## 📡 API Reference
-
-The FastAPI backend exposes a REST API. Once the server is running, the full interactive contract is available at:
+## API Reference
 
 | Resource | URL |
 |---|---|
-| 🌐 Backend base URL | `http://localhost:8000` |
-| 📖 Interactive Swagger docs | `http://localhost:8000/docs` |
-| ❤️ Health check | `http://localhost:8000/health` |
+| Backend base URL | `http://localhost:8000` |
+| Interactive Swagger docs | `http://localhost:8000/docs` |
+| Health check | `http://localhost:8000/health` |
 
----
+## Security and Access Control
 
-## 🔒 Security & Access Control
+- **JWT authentication:** stateless access tokens (`python-jose`, HS256 by default) with configurable expiry.
+- **Password hashing:** `bcrypt`; passwords are never stored in plain text.
+- **RBAC:** five seeded roles (`admin`, `hr`, `engineering`, `sales`, `employee`). Retrieval is filtered by role before chunks reach the LLM.
+- **PII masking:** emails, phone numbers and similar data are masked by the guardrails pipeline.
+- **Hallucination checks:** heuristic checks in `app/rag/guardrails/hallucination_checks.py` flag answers that are not grounded in the retrieved context.
+- **Rate limiting:** per-minute request throttling via `RATE_LIMIT_PER_MINUTE`.
+- **Secrets:** credentials and API keys are read from environment variables. Replace `SECRET_KEY` with a long random value outside local development.
 
-- **🔑 JWT Authentication** — stateless access tokens (`python-jose`, `HS256` by default), configurable expiry via `ACCESS_TOKEN_EXPIRE_MINUTES`.
-- **🔐 Password Hashing** — user passwords are hashed with `bcrypt`, never stored in plain text.
-- **👮 Role-Based Access Control (RBAC)** — five seeded roles (`admin`, `hr`, `engineering`, `sales`, `employee`); document retrieval is filtered by role **before** chunks reach the LLM, not after.
-- **🧹 PII Masking** — sensitive information (e.g. emails, phone numbers) is masked as part of the `guardrails` pipeline prior to indexing/response generation.
-- **🛑 Hallucination Guardrails** — the `app/rag/guardrails/` module includes checks intended to catch answers that aren't actually grounded in retrieved context.
-- **⏱️ Rate Limiting** — basic per-minute request throttling via `RATE_LIMIT_PER_MINUTE`.
-- **🔒 Secrets Management** — all credentials/API keys are loaded from environment variables (`.env`), never hardcoded; `SECRET_KEY` should be replaced with a long random value in production (Render auto-generates one for you — see below).
+## Deployment (Render)
 
----
+The repository includes a `render.yaml` Blueprint:
 
-## ⚡ Deployment (Render.com)
+1. Push the repository to your GitHub account.
+2. In the Render dashboard, choose **New** > **Blueprint** and connect the repository.
+3. Set `LLM_PROVIDER` and the matching API key (`GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENAI_API_KEY`).
+4. Deploy.
 
-This repository includes a `render.yaml` Blueprint file for automatic configuration on **Render.com**:
+The blueprint defines two web services (`enterprise-rag-api`, a FastAPI backend with a `/health` check and a persistent disk mounted at `/data` for ChromaDB and uploads, and `enterprise-rag-ui`, the Streamlit frontend) and generates `SECRET_KEY` automatically. Check Render's current pricing for the selected plan.
 
-1. Fork/Push this repository to your GitHub account.
-2. Log into the **Render Dashboard**.
-3. Click **New** → **Blueprint**.
-4. Connect this GitHub repository.
-5. In the environmental config, fill in:
-  - `LLM_PROVIDER` (e.g. `groq` or `gemini`)
-  - `GROQ_API_KEY` (or `GEMINI_API_KEY`/`OPENAI_API_KEY`)
-6. Deploy! Render will deploy the API and UI automatically with a persistent storage mount for database files.
+## Testing and Evaluation
 
-The blueprint provisions **two web services** and **one persistent disk**:
+**Automated tests**
 
-| Service | Plan | Notes |
-|---|---|---|
-| `enterprise-rag-api` | Starter ($7/mo) | FastAPI backend; health-checked at `/health`; mounts a 5 GB disk at `/data` so ChromaDB + uploaded files survive redeploys |
-| `enterprise-rag-ui` | Starter ($7/mo) | Streamlit frontend; auto-wires `API_URL` to the backend service host |
-
-`SECRET_KEY` is set with `generateValue: true`, so Render generates a secure random value automatically — you don't need to create one yourself for this deployment path.
-
----
-
-## 🧪 Testing & Evaluation
-
-### Automated Tests
-
-Run the pytest suite to verify authentication, database operations, and document ingestion:
-
-```
-pytest
+```bash
+python -m pytest -q
 ```
 
-### RAG Performance Evaluation
+**Retrieval and access-control evaluation** (ingest the sample documents first, see Quick Start):
 
-Run the RAG evaluation script to generate latency, hallucination check, and relevance metrics:
+```bash
+# RBAC leak test + memory (no LLM API key needed)
+python scripts/enterprise_rag_eval.py --skip-llm
 
-```
-python scripts/eval_rag.py
-```
-
-Outputs a detailed JSON report scoring retrieval precision and answer validity.
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit your changes: `git commit -m 'feat: Add amazing feature'`
-4. Push to the branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
-
-Please make sure your changes pass the existing test suite before opening a PR:
-
-```
-pytest
+# Adds answer latency, expected-source hit rate and no-answer handling (needs an LLM key in .env)
+python scripts/enterprise_rag_eval.py
 ```
 
----
+`scripts/eval_rag.py` is a smaller 5-question smoke evaluation.
 
-## 📄 License
+## Limitations
 
-This project is licensed under the **MIT License** — see the [`LICENSE`](https://github.com/shubham333k/Enterprise_RAG_Chatbot/blob/main/LICENSE) file for details.
+- Access control is enforced through vector-store metadata filters and has been tested on a small sample corpus, not audited.
+- Hallucination and PII checks are heuristic and can miss cases.
+- The default seeded credentials are for demos only.
+- Answer quality and latency depend on the selected LLM provider and model.
 
-> **Disclaimer:** This is a demonstration/portfolio project. Review and harden the default credentials, secrets, and rate limits before using it with real internal company data.
+## Contributing
 
----
+Contributions are welcome. Fork the repository, create a feature branch, make sure `python -m pytest -q` passes, and open a pull request.
 
-Built with ❤️ by [Shubham](https://github.com/shubham333k)
+## License
 
-⭐ If you found this project useful, please give it a star!
+MIT License. See [`LICENSE`](https://github.com/shubham333k/Enterprise_RAG_Chatbot/blob/main/LICENSE).
+
+Built by [Shubham Kumar](https://github.com/shubham333k).

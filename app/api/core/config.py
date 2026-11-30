@@ -25,11 +25,11 @@ class Settings(BaseSettings):
 
     # ── Google Gemini (FREE — 1500 req/day) ───────────────────────────────────
     GEMINI_API_KEY: str = Field(default="")
-    GEMINI_MODEL: str = "gemini-1.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     # ── Groq (FREE — very fast Llama 3) ──────────────────────────────────────
     GROQ_API_KEY: str = Field(default="")
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
 
     # ── Shared LLM settings ───────────────────────────────────────────────────
     LLM_MAX_TOKENS: int = 500
